@@ -70,7 +70,8 @@
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
-      ]
+      ],
+      "expo-widgets"
     ],
     "owner": "happyknuckles",
     "extra": {

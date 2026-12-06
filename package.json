@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.18",
+    "@expo/ui": "~58.1.0",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.111.0",
@@ -28,6 +29,7 @@
     "expo-system-ui": "~58.0.7",
     "expo-task-manager": "~58.0.15",
     "expo-updates": "~58.0.23",
+    "expo-widgets": "~58.0.31",
     "leaflet": "^1.9.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",

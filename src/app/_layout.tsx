@@ -15,6 +15,8 @@ import { AuthProvider, useAuth } from '../features/auth/AuthProvider';
 // background just to deliver positions, with no screen mounted.
 import '../features/walks/task';
 import { useResumeWalk } from '../features/walks/hooks';
+import { WALK_ACTIONS } from '../features/walks/liveStatus';
+import { handleWalkAction } from '../features/walks/tracker';
 import { AppThemeProvider, useAppTheme } from '../lib/theme-context';
 
 function makeQueryClient() {
@@ -48,7 +50,14 @@ function useNotificationRouting() {
 
     function open(response: Notifications.NotificationResponse) {
       const data = response.notification.request.content.data as { taskId?: string; type?: string };
-      if (data?.taskId) router.push(`/putzplan/${data.taskId}`);
+      // The walk notification's buttons while the app is open — in the
+      // background, walks/task.ts gets them instead.
+      if (Object.values(WALK_ACTIONS).includes(response.actionIdentifier as never)) {
+        void handleWalkAction(response.actionIdentifier).catch(() => undefined);
+        return;
+      }
+      if (data?.type === 'walk') router.push('/hunde');
+      else if (data?.taskId) router.push(`/putzplan/${data.taskId}`);
       // A restock push is about the Einkaufsliste, where the entry has already
       // been written — not about the product page it came from.
       else if (data?.type === 'restock') router.push('/einkaufsliste');
