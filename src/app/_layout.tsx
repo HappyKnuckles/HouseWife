@@ -10,6 +10,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LoadingState } from '../components/Screen';
 import { AuthProvider, useAuth } from '../features/auth/AuthProvider';
+// Defines the background location task for walks. It has to happen at module
+// scope of something loaded at startup: the OS can launch the app in the
+// background just to deliver positions, with no screen mounted.
+import '../features/walks/task';
+import { useResumeWalk } from '../features/walks/hooks';
 import { AppThemeProvider, useAppTheme } from '../lib/theme-context';
 
 function makeQueryClient() {
@@ -79,6 +84,7 @@ function RootNavigator() {
 
   const signedIn = !!session;
   const hasHousehold = !!profile?.household_id;
+  useResumeWalk(signedIn && hasHousehold);
 
   // Deciding before the stored session has been read would flash the sign-in
   // screen at someone who is already logged in.
@@ -127,6 +133,7 @@ function RootNavigator() {
         <Stack.Screen name="einkauf/historie" options={{ title: 'Einkaufshistorie' }} />
         <Stack.Screen name="termine/neu" options={{ title: 'Neuer Termin', presentation: 'modal' }} />
         <Stack.Screen name="termine/[id]" options={{ title: 'Termin' }} />
+        <Stack.Screen name="gassi/[id]" options={{ title: 'Spaziergang' }} />
       </Stack.Protected>
     </Stack>
   );

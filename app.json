@@ -59,7 +59,17 @@
           "defaultChannel": "putzplan"
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "HouseWife zeichnet beim Spaziergang mit dem Hund die Route auf.",
+          "locationAlwaysAndWhenInUsePermission": "Damit die Route weiter aufgezeichnet wird, während das Handy in der Tasche gesperrt ist, braucht HouseWife den Standort auch im Hintergrund – nur solange ein Spaziergang läuft.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
     ],
     "owner": "happyknuckles",
     "extra": {

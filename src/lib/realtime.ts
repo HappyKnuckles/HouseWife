@@ -40,6 +40,7 @@ const TABLE_INVALIDATIONS: Record<string, Subscription> = {
   house_rules: { keys: [['rules']] },
   events: { keys: [['events']] },
   dog_commands: { keys: [['dog-commands']] },
+  dog_walks: { keys: [['dog-walks']] },
 
   inventory_items: { keys: [['inventory']] },
   products: { keys: [['inventory']] },

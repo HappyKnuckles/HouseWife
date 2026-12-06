@@ -831,6 +831,61 @@ await as(USER_B, `delete from public.dog_commands where id='${COMMAND}'`);
 r = await as(USER_A, `select count(*)::int n from public.dog_commands`);
 ok('deleting removes it for both', r.rows[0].n === 0, `got ${r.rows[0].n}`);
 
+section('dog walks');
+const WALK = '33333333-3333-3333-3333-333333333333';
+// Started on A's phone with an id the phone made up: the row exists at once,
+// running (ended_at null), attributed to whoever is signed in.
+await as(USER_A, `insert into public.dog_walks (id, household_id, started_at)
+                  values ('${WALK}', '${HH}', now() - interval '25 minutes')`);
+r = await as(USER_B, `select walked_by, ended_at from public.dog_walks where id='${WALK}'`);
+ok('the other member sees the walk while it runs, attributed to the walker',
+   r.rows.length === 1 && r.rows[0].walked_by === USER_A && r.rows[0].ended_at === null,
+   JSON.stringify(r.rows));
+
+// Finished with an upsert — the same statement whether or not the start row
+// made it through.
+await as(USER_A, `insert into public.dog_walks (id, household_id, started_at, ended_at, distance_m, route, markers)
+                  values ('${WALK}', '${HH}', now() - interval '25 minutes', now(), 1830,
+                          '[[49.45,11.08,0],[49.451,11.081,60]]'::jsonb,
+                          '[{"kind":"pee","lat":49.45,"lng":11.08,"at":"2026-12-06T10:00:00Z"}]'::jsonb)
+                  on conflict (id) do update set ended_at = excluded.ended_at, distance_m = excluded.distance_m,
+                    route = excluded.route, markers = excluded.markers`);
+r = await as(USER_B, `select distance_m, jsonb_array_length(route) pts, jsonb_array_length(markers) marks,
+                      walked_by from public.dog_walks where id='${WALK}'`);
+ok('finishing uploads route, distance and markers, keeping the walker',
+   r.rows[0].distance_m === 1830 && r.rows[0].pts === 2 && r.rows[0].marks === 1 && r.rows[0].walked_by === USER_A,
+   JSON.stringify(r.rows[0]));
+
+const UPSERT_OFFLINE = '44444444-4444-4444-4444-444444444444';
+await as(USER_B, `insert into public.dog_walks (id, household_id, started_at, ended_at)
+                  values ('${UPSERT_OFFLINE}', '${HH}', now() - interval '10 minutes', now())
+                  on conflict (id) do update set ended_at = excluded.ended_at`);
+r = await as(USER_A, `select walked_by from public.dog_walks where id='${UPSERT_OFFLINE}'`);
+ok('a walk whose start never reached the server is created by the final upsert',
+   r.rows.length === 1 && r.rows[0].walked_by === USER_B, JSON.stringify(r.rows));
+
+err = await asExpectError(USER_A, `update public.dog_walks set ended_at = started_at - interval '1 minute' where id='${WALK}'`);
+ok('a walk cannot end before it started', err !== null, 'end before start was accepted');
+
+err = await asExpectError(USER_A, `update public.dog_walks set route = '{"lat":1}'::jsonb where id='${WALK}'`);
+ok('route has to be an array', err !== null, 'an object was accepted as route');
+
+err = await asExpectError(USER_A, `insert into public.dog_walks (household_id, walked_by)
+                                   values ('${HH}', '00000000-0000-0000-0000-000000000000')`);
+ok('the walker has to be a member of the household', err !== null, 'a stranger was accepted as walker');
+
+err = await asExpectError(USER_A, `insert into public.dog_walks (household_id)
+                                   values ('00000000-0000-0000-0000-000000000000')`);
+ok('a walk cannot be written into another household', err !== null, 'RLS let a foreign insert through');
+
+await as(USER_B, `update public.dog_walks set note='Viel gezogen' where id='${WALK}'`);
+r = await as(USER_A, `select note from public.dog_walks where id='${WALK}'`);
+ok('either member can add a note', r.rows[0].note === 'Viel gezogen', JSON.stringify(r.rows[0]));
+
+await as(USER_A, `delete from public.dog_walks where id in ('${WALK}', '${UPSERT_OFFLINE}')`);
+r = await as(USER_B, `select count(*)::int n from public.dog_walks`);
+ok('deleting removes the walk for both', r.rows[0].n === 0, `got ${r.rows[0].n}`);
+
 section('recurring expenses');
 await db.exec(`set role postgres;
   insert into public.recurring_expenses
