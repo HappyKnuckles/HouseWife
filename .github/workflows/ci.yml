@@ -1,0 +1,36 @@
+name: CI
+
+# Runs on every pull request (and on main, so the badge stays honest): installs
+# from the lockfile, typechecks, runs the schema tests against PGlite and
+# builds the web app — the same `expo export` the PWA deploy runs. If this is
+# green the PR at least installs, compiles and bundles.
+#
+# A native build is not part of it: that takes EAS build minutes. Native
+# compile problems mostly come from dependency mismatches, which `npm ci`
+# already refuses (see #36).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: HappyKnuckles/github-workflows/.github/workflows/node-ci.yml@v1
+    with:
+      lint-command: ""
+      typecheck-command: npm run typecheck
+      test-command: npm run test:db
+      # Placeholder Supabase values: only the bundle is checked here, nothing
+      # connects to anything. The real ones come from EAS at deploy time.
+      build-command: >-
+        EXPO_PUBLIC_SUPABASE_URL=https://ci.invalid
+        EXPO_PUBLIC_SUPABASE_ANON_KEY=ci
+        npx expo export --platform web --output-dir dist-ci

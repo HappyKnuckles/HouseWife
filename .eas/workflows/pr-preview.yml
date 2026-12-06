@@ -1,0 +1,23 @@
+# Deploys every pull request's web build (PWA) to a preview URL on EAS Hosting
+# and comments the link on the PR — production (housewife.expo.app) is only
+# touched by deploy-pwa.yml on main.
+#
+# Same `production` EAS environment as the real deploy, so the preview talks to
+# the same Supabase project: you sign in with the same accounts and see the
+# same household. Fine for trying a PR; just don't treat it as a sandbox.
+name: PR Preview
+
+on:
+  pull_request:
+    branches: ['main']
+
+jobs:
+  deploy:
+    name: Deploy preview
+    type: deploy
+    environment: production
+
+  comment:
+    name: Comment link
+    needs: [deploy]
+    type: github-comment
