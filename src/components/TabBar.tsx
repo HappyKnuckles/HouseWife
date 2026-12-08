@@ -60,7 +60,7 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
  * "where am I" stays answerable from the bar even for the screens that did not
  * make the cut, which is the thing a plain overflow menu gets wrong.
  */
-export function TabBar({ state, navigation, insets }: BottomTabBarProps) {
+export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const { colors } = useAppTheme();
   const styles = useThemedStyles((c) => ({
     bar: {
@@ -160,8 +160,8 @@ export function TabBar({ state, navigation, insets }: BottomTabBarProps) {
     const route = state.routes.find((candidate) => candidate.name === name);
     if (!route) return;
 
-    const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-    if (name !== focusedName && !event.defaultPrevented) navigation.navigate(name);
+    const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (name !== focusedName && !event.defaultPrevented) navigateToTab(route.key);
   }
 
   const bottomInset = Math.max(insets.bottom, spacing.sm);

@@ -120,7 +120,7 @@ export default function LocationsScreen() {
             <Card style={styles.composer}>
               <LocationComposer />
             </Card>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <EmptyState

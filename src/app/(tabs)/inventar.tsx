@@ -287,7 +287,7 @@ export default function InventoryScreen() {
                 </Pressable>
               ))}
             </Card>
-          ) : null
+          ) : undefined
         }
         data={filtered}
         keyExtractor={(item) => item.id}
