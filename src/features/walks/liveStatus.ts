@@ -17,8 +17,6 @@ export interface LiveStatus {
   poops: number;
 }
 
-/** Notification action identifiers — shared so the handlers can tell them apart. */
-export const WALK_ACTIONS = { pee: 'walk_pee', poop: 'walk_poop', finish: 'walk_finish' } as const;
 
 export async function showLiveStatus(_status: LiveStatus, _first: boolean): Promise<void> {}
 

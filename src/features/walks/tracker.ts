@@ -17,8 +17,8 @@ import {
   setMode,
   type ActiveWalk,
 } from './store';
-import { WALK_LOCATION_TASK } from './constants';
-import { hideLiveStatus, showLiveStatus, WALK_ACTIONS } from './liveStatus';
+import { WALK_ACTIONS, WALK_LOCATION_TASK } from './constants';
+import { hideLiveStatus, showLiveStatus } from './liveStatus';
 
 /**
  * Starting, recording and finishing a walk on this phone.

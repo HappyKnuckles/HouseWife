@@ -3,7 +3,6 @@ import type { LiveStatus } from './liveStatus';
 import WalkActivity from './WalkActivity';
 
 export type { LiveStatus } from './liveStatus';
-export { WALK_ACTIONS } from './liveStatus';
 
 /**
  * The running walk as a Live Activity — see WalkActivity.tsx. The Apple Watch

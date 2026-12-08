@@ -1,5 +1,5 @@
-import { HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
-import { font, foregroundStyle, monospacedDigit, padding } from '@expo/ui/swift-ui/modifiers';
+import { Button, HStack, Image, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { buttonStyle, controlSize, font, foregroundStyle, monospacedDigit, padding, tint } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity, type LiveActivityEnvironment } from 'expo-widgets';
 
 /**
@@ -8,6 +8,11 @@ import { createLiveActivity, type LiveActivityEnvironment } from 'expo-widgets';
  *
  * The stopwatch is SwiftUI's own timer text, so it ticks every second without
  * the app sending anything; only distance and pins come from updates.
+ *
+ * Pipi, Kacka and Beenden are buttons on the lock screen and in the expanded
+ * Dynamic Island. Their targets are WALK_ACTIONS (constants.ts) written out,
+ * since nothing can be imported here; liveActions.ios.ts receives the taps.
+ * The watch's small banner stays without them: three buttons don't fit there.
  *
  * A 'widget' component runs in the widget extension, isolated from the app:
  * no hooks, no imports of app code, no module-level values — everything it
@@ -28,6 +33,15 @@ function WalkActivity(props: WalkActivityProps, _environment: LiveActivityEnviro
   const range = { lower: started, upper: new Date(props.startedAtMs + 12 * 60 * 60 * 1000) };
   const pins = `💧 ${props.pees}  💩 ${props.poops}`;
 
+  const actions = (
+    <HStack spacing={8}>
+      <Button target="walk_pee" label="💧 Pipi" modifiers={[buttonStyle('bordered'), controlSize('small'), tint('#CA8A04')]} />
+      <Button target="walk_poop" label="💩 Kacka" modifiers={[buttonStyle('bordered'), controlSize('small'), tint('#92400E')]} />
+      <Spacer />
+      <Button target="walk_finish" label="Beenden" modifiers={[buttonStyle('borderedProminent'), controlSize('small'), tint('#059669')]} />
+    </HStack>
+  );
+
   const clock = (size: number) => (
     <Text
       timerInterval={range}
@@ -38,17 +52,20 @@ function WalkActivity(props: WalkActivityProps, _environment: LiveActivityEnviro
 
   return {
     banner: (
-      <HStack modifiers={[padding({ all: 16 })]}>
-        <VStack alignment="leading" spacing={2}>
-          <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle('#059669')]}>Spaziergang</Text>
-          {clock(34)}
-        </VStack>
-        <Spacer />
-        <VStack alignment="trailing" spacing={4}>
-          <Text modifiers={[font({ size: 17, weight: 'semibold' })]}>{props.distance}</Text>
-          <Text modifiers={[font({ size: 15 })]}>{pins}</Text>
-        </VStack>
-      </HStack>
+      <VStack spacing={12} modifiers={[padding({ all: 16 })]}>
+        <HStack>
+          <VStack alignment="leading" spacing={2}>
+            <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle('#059669')]}>Spaziergang</Text>
+            {clock(34)}
+          </VStack>
+          <Spacer />
+          <VStack alignment="trailing" spacing={4}>
+            <Text modifiers={[font({ size: 17, weight: 'semibold' })]}>{props.distance}</Text>
+            <Text modifiers={[font({ size: 15 })]}>{pins}</Text>
+          </VStack>
+        </HStack>
+        {actions}
+      </VStack>
     ),
     bannerSmall: (
       <VStack alignment="leading" spacing={2} modifiers={[padding({ all: 8 })]}>
@@ -62,7 +79,12 @@ function WalkActivity(props: WalkActivityProps, _environment: LiveActivityEnviro
     expandedLeading: <Image systemName="figure.walk" color="#059669" size={28} />,
     expandedCenter: clock(28),
     expandedTrailing: <Text modifiers={[font({ size: 15, weight: 'semibold' })]}>{props.distance}</Text>,
-    expandedBottom: <Text modifiers={[font({ size: 15 })]}>{pins}</Text>,
+    expandedBottom: (
+      <VStack spacing={8}>
+        <Text modifiers={[font({ size: 15 })]}>{pins}</Text>
+        {actions}
+      </VStack>
+    ),
   };
 }
 

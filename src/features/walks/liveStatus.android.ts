@@ -8,7 +8,6 @@ import { formatDistance, formatDuration, walkSeconds } from './format';
 import type { LiveStatus } from './liveStatus';
 
 export type { LiveStatus } from './liveStatus';
-export { WALK_ACTIONS } from './liveStatus';
 
 /**
  * The running walk as a notification — and so, mirrored, on a Galaxy Watch.

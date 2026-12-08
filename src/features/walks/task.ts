@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 
 import { WALK_LOCATION_TASK, WALK_NOTIFICATION_TASK } from './constants';
 import { recordFixes } from './store';
+import { listenForLiveActivityActions } from './liveActions';
 import { handleWalkAction, refreshLiveStatus } from './tracker';
 
 /**
@@ -37,7 +38,7 @@ async function deliverPositions({ data, error }: TaskManager.TaskManagerTaskBody
 /**
  * A button on the walk notification, tapped while the app is in the
  * background or closed — on the phone, or mirrored on a Galaxy Watch. Android
- * only: on iOS the walk is a Live Activity, which has no buttons.
+ * only: on iOS the buttons are on the Live Activity (see below).
  */
 async function deliverNotificationAction({ data }: TaskManager.TaskManagerTaskBody<Notifications.NotificationTaskPayload>) {
   if (!data || !('actionIdentifier' in data)) return;
@@ -48,6 +49,12 @@ async function deliverNotificationAction({ data }: TaskManager.TaskManagerTaskBo
     // notification still offers the button for another try.
   }
 }
+
+// The same buttons on iOS, on the Live Activity. Registered here for the same
+// reason as the tasks: a tap can arrive with no screen mounted.
+listenForLiveActivityActions((actionIdentifier) => {
+  void handleWalkAction(actionIdentifier).catch(() => undefined);
+});
 
 // Guarded: where TaskManager has no native side (Expo Go on Android) the app
 // still has to start — walks then simply record in the foreground.
