@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LoadingState } from '../components/Screen';
@@ -89,53 +89,70 @@ function RootNavigator() {
   // Deciding before the stored session has been read would flash the sign-in
   // screen at someone who is already logged in.
   const settled = !initializing && !(signedIn && profileLoading);
-  if (!settled) return <LoadingState label="Anmeldung wird geprüft…" />;
+
+  // The Stack stays mounted throughout, with the spinner laid over it until
+  // auth has settled. Swapping the Stack out for the spinner and back meant
+  // a fresh navigator mounting with its state still on /sign-in, a route the
+  // guards had just removed, and on iOS (SDK 58) that left a blank screen
+  // after login. While unsettled only (auth) is available: never empty, and
+  // never a household-scoped screen before the profile is known.
+  const showAuth = !settled || !signedIn;
+  const showOnboarding = settled && signedIn && !hasHousehold;
+  const showApp = settled && signedIn && hasHousehold;
 
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
-        headerShadowVisible: false,
-        headerTintColor: colors.text,
-        contentStyle: { backgroundColor: colors.background },
-        headerBackButtonDisplayMode: 'minimal',
-      }}
-    >
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-      </Stack.Protected>
+    <View style={{ flex: 1 }}>
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.background },
+          headerShadowVisible: false,
+          headerTintColor: colors.text,
+          contentStyle: { backgroundColor: colors.background },
+          headerBackButtonDisplayMode: 'minimal',
+        }}
+      >
+        <Stack.Protected guard={showAuth}>
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        </Stack.Protected>
 
-      <Stack.Protected guard={signedIn && !hasHousehold}>
-        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-      </Stack.Protected>
+        <Stack.Protected guard={showOnboarding}>
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+        </Stack.Protected>
 
-      <Stack.Protected guard={signedIn && hasHousehold}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="putzplan/neu" options={{ title: 'Neue Aufgabe', presentation: 'modal' }} />
-        <Stack.Screen name="putzplan/[id]" options={{ title: 'Aufgabe' }} />
-        <Stack.Screen name="ausgaben/neu" options={{ title: 'Neue Ausgabe', presentation: 'modal' }} />
-        <Stack.Screen name="ausgaben/[id]" options={{ title: 'Ausgabe' }} />
-        <Stack.Screen
-          name="ausgaben/bearbeiten/[id]"
-          options={{ title: 'Ausgabe bearbeiten', presentation: 'modal' }}
-        />
-        <Stack.Screen name="ausgaben/statistik" options={{ title: 'Statistik' }} />
-        <Stack.Screen name="ausgaben/fixkosten" options={{ title: 'Fixkosten' }} />
-        <Stack.Screen name="inventar/scan" options={{ title: 'Scannen', presentation: 'modal' }} />
-        <Stack.Screen name="inventar/neu" options={{ title: 'Manuell hinzufügen', presentation: 'modal' }} />
-        <Stack.Screen name="inventar/orte" options={{ title: 'Orte' }} />
-        <Stack.Screen name="inventar/orte/[id]" options={{ title: 'Ort' }} />
-        <Stack.Screen name="inventar/produkt/[id]" options={{ title: 'Produkt' }} />
-        <Stack.Screen
-          name="einkauf/abschluss"
-          options={{ title: 'Einkauf abschließen', presentation: 'modal' }}
-        />
-        <Stack.Screen name="einkauf/historie" options={{ title: 'Einkaufshistorie' }} />
-        <Stack.Screen name="termine/neu" options={{ title: 'Neuer Termin', presentation: 'modal' }} />
-        <Stack.Screen name="termine/[id]" options={{ title: 'Termin' }} />
-        <Stack.Screen name="gassi/[id]" options={{ title: 'Spaziergang' }} />
-      </Stack.Protected>
-    </Stack>
+        <Stack.Protected guard={showApp}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="putzplan/neu" options={{ title: 'Neue Aufgabe', presentation: 'modal' }} />
+          <Stack.Screen name="putzplan/[id]" options={{ title: 'Aufgabe' }} />
+          <Stack.Screen name="ausgaben/neu" options={{ title: 'Neue Ausgabe', presentation: 'modal' }} />
+          <Stack.Screen name="ausgaben/[id]" options={{ title: 'Ausgabe' }} />
+          <Stack.Screen
+            name="ausgaben/bearbeiten/[id]"
+            options={{ title: 'Ausgabe bearbeiten', presentation: 'modal' }}
+          />
+          <Stack.Screen name="ausgaben/statistik" options={{ title: 'Statistik' }} />
+          <Stack.Screen name="ausgaben/fixkosten" options={{ title: 'Fixkosten' }} />
+          <Stack.Screen name="inventar/scan" options={{ title: 'Scannen', presentation: 'modal' }} />
+          <Stack.Screen name="inventar/neu" options={{ title: 'Manuell hinzufügen', presentation: 'modal' }} />
+          <Stack.Screen name="inventar/orte" options={{ title: 'Orte' }} />
+          <Stack.Screen name="inventar/orte/[id]" options={{ title: 'Ort' }} />
+          <Stack.Screen name="inventar/produkt/[id]" options={{ title: 'Produkt' }} />
+          <Stack.Screen
+            name="einkauf/abschluss"
+            options={{ title: 'Einkauf abschließen', presentation: 'modal' }}
+          />
+          <Stack.Screen name="einkauf/historie" options={{ title: 'Einkaufshistorie' }} />
+          <Stack.Screen name="termine/neu" options={{ title: 'Neuer Termin', presentation: 'modal' }} />
+          <Stack.Screen name="termine/[id]" options={{ title: 'Termin' }} />
+          <Stack.Screen name="gassi/[id]" options={{ title: 'Spaziergang' }} />
+        </Stack.Protected>
+      </Stack>
+
+      {settled ? null : (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
+          <LoadingState label="Anmeldung wird geprüft…" />
+        </View>
+      )}
+    </View>
   );
 }
 

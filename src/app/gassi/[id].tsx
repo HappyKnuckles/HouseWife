@@ -99,7 +99,7 @@ export default function WalkDetailScreen() {
   return (
     <Screen edges={[]}>
       <Stack.Screen options={{ title: `${dayLabel(walkDay(walk.started_at))}, ${formatClock(walk.started_at)}` }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <View style={styles.map}>
           {walk.route.length > 0 || walk.markers.length > 0 ? (
             <WalkMap

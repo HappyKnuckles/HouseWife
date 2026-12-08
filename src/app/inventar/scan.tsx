@@ -315,7 +315,7 @@ export default function ScanScreen() {
 
       {draft ? (
         <View style={styles.sheet}>
-          <ScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
             <View style={styles.sheetHandle} />
 
             <Text style={styles.sheetOrigin}>

@@ -19,7 +19,7 @@ interface TabDefinition {
  * line in this list — which is the whole reason the titles and icons are here
  * rather than spread across seven `Tabs.Screen` declarations.
  */
-const TABS: TabDefinition[] = [
+export const TABS: TabDefinition[] = [
   { name: 'index', title: 'Putzplan', icon: 'sparkles' },
   { name: 'todos', title: 'To-dos', icon: 'checkbox' },
   // Einkauf and Inventar are one errand seen from two ends — what is missing

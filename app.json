@@ -56,7 +56,8 @@
         "expo-notifications",
         {
           "color": "#2563EB",
-          "defaultChannel": "putzplan"
+          "defaultChannel": "putzplan",
+          "enableRemoteNotifications": false
         }
       ],
       "expo-font",
