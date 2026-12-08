@@ -28,7 +28,7 @@ export default function NewEventScreen() {
 
   return (
     <Screen edges={[]}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <EventForm
           submitLabel="Termin speichern"
           submitting={createEvent.isPending}

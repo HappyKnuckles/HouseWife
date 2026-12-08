@@ -134,7 +134,7 @@ export default function NewExpenseScreen() {
 
   return (
     <Screen edges={[]}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <ExpenseForm
           members={members ?? []}
           // `title`/`category`/`items` come in as query params when another

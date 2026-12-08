@@ -116,7 +116,7 @@ export function useAppTheme(): ThemeContextValue {
  * The factory body is usually unchanged — `colors` was already the name of
  * the values used inside it.
  */
-export function useThemedStyles<T extends StyleSheet.NamedStyles<T>>(
+export function useThemedStyles<T extends Parameters<typeof StyleSheet.create>[0]>(
   factory: (colors: ThemeColors) => T,
 ): T {
   const { colors } = useAppTheme();
