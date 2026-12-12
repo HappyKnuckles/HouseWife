@@ -285,6 +285,28 @@ export type DogWalkRow = {
   updated_at: string;
 }
 
+/** How a command went in a training session — see migration 0035. */
+export type TrainingRating = 'good' | 'shaky' | 'bad';
+export type TrainingExercise = {
+  /** The dog_commands row; kept after the command is deleted, then just unmatched. */
+  command_id: string | null;
+  /** The command's name at the time of the session — the fallback once it's deleted. */
+  command: string;
+  rating: TrainingRating;
+};
+
+export type DogTrainingRow = {
+  id: string;
+  household_id: string;
+  trained_by: string | null;
+  trained_at: string;
+  duration_min: number | null;
+  exercises: TrainingExercise[];
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type CleaningAreaRow = {
   id: string;
   household_id: string;
@@ -683,6 +705,7 @@ export type Database = {
       house_rules: Table<HouseRuleRow, Stamps | 'position'>;
       dog_commands: Table<DogCommandRow, Stamps>;
       dog_walks: Table<DogWalkRow, Stamps | 'started_at' | 'route' | 'markers'>;
+      dog_trainings: Table<DogTrainingRow, Stamps | 'trained_at' | 'exercises'>;
       events: Table<EventRow, Stamps | 'kind' | 'repeat_yearly' | 'remind_days_before'>;
       cleaning_areas: Table<CleaningAreaRow, Stamps | 'icon' | 'color' | 'sort_order'>;
       cleaning_tasks: Table<

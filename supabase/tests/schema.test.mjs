@@ -886,6 +886,55 @@ await as(USER_A, `delete from public.dog_walks where id in ('${WALK}', '${UPSERT
 r = await as(USER_B, `select count(*)::int n from public.dog_walks`);
 ok('deleting removes the walk for both', r.rows[0].n === 0, `got ${r.rows[0].n}`);
 
+section('dog trainings');
+// Logged after the session, attributed to whoever is signed in, with the
+// commands from the glossary and a rating each.
+const SIT = '55555555-5555-5555-5555-555555555555';
+await as(USER_A, `insert into public.dog_commands (id, household_id, command) values ('${SIT}', '${HH}', 'Sitz')`);
+r = await as(USER_A, `insert into public.dog_trainings (household_id, duration_min, exercises, note)
+                      values ('${HH}', 15,
+                              '[{"command_id":"${SIT}","command":"Sitz","rating":"good"},
+                                {"command_id":null,"command":"Hier","rating":"shaky"}]'::jsonb,
+                              'Im Park')
+                      returning id`);
+const TRAINING = r.rows[0].id;
+r = await as(USER_B, `select trained_by, duration_min, jsonb_array_length(exercises) n from public.dog_trainings where id='${TRAINING}'`);
+ok('the other member sees the session, attributed to the trainer',
+   r.rows.length === 1 && r.rows[0].trained_by === USER_A && r.rows[0].duration_min === 15 && r.rows[0].n === 2,
+   JSON.stringify(r.rows));
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, exercises)
+                                   values ('${HH}', '[{"command_id":null,"command":"Sitz","rating":"super"}]'::jsonb)`);
+ok('an unknown rating is rejected', err !== null, 'rating "super" was accepted');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, exercises)
+                                   values ('${HH}', '[{"command_id":null,"rating":"good"}]'::jsonb)`);
+ok('an exercise without a command name is rejected', err !== null, 'a nameless exercise was accepted');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, exercises)
+                                   values ('${HH}', '{"rating":"good"}'::jsonb)`);
+ok('exercises have to be an array', err !== null, 'an object was accepted as exercises');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, duration_min) values ('${HH}', 0)`);
+ok('a session lasts at least a minute', err !== null, 'duration 0 was accepted');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, trained_by)
+                                   values ('${HH}', '00000000-0000-0000-0000-000000000000')`);
+ok('the trainer has to be a member of the household', err !== null, 'a stranger was accepted as trainer');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id)
+                                   values ('00000000-0000-0000-0000-000000000000')`);
+ok('a session cannot be written into another household', err !== null, 'RLS let a foreign insert through');
+
+// Deleting the command leaves the session alone: its exercise keeps the name.
+await as(USER_B, `delete from public.dog_commands where id='${SIT}'`);
+r = await as(USER_A, `select exercises->0->>'command' c from public.dog_trainings where id='${TRAINING}'`);
+ok('a deleted command stays named in old sessions', r.rows[0].c === 'Sitz', JSON.stringify(r.rows[0]));
+
+await as(USER_B, `delete from public.dog_trainings where id='${TRAINING}'`);
+r = await as(USER_A, `select count(*)::int n from public.dog_trainings`);
+ok('deleting removes the session for both', r.rows[0].n === 0, `got ${r.rows[0].n}`);
+
 section('recurring expenses');
 await db.exec(`set role postgres;
   insert into public.recurring_expenses
