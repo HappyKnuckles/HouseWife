@@ -144,6 +144,8 @@ function RootNavigator() {
           <Stack.Screen name="termine/neu" options={{ title: 'Neuer Termin', presentation: 'modal' }} />
           <Stack.Screen name="termine/[id]" options={{ title: 'Termin' }} />
           <Stack.Screen name="gassi/[id]" options={{ title: 'Spaziergang' }} />
+          <Stack.Screen name="training/neu" options={{ title: 'Training eintragen', presentation: 'modal' }} />
+          <Stack.Screen name="training/[id]" options={{ title: 'Training' }} />
         </Stack.Protected>
       </Stack>
 
