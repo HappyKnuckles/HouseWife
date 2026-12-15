@@ -6,6 +6,7 @@ import { Pressable } from 'react-native-gesture-handler';
 
 import { Screen, ScreenHeader } from '../../components/Screen';
 import { Segmented } from '../../components/Segmented';
+import { DogProfileCard } from '../../features/dog-profile/components/DogProfileCard';
 import { DogCommandsPanel } from '../../features/dogs/components/DogCommandsPanel';
 import { exportDogCommands } from '../../features/dogs/export';
 import { useDogCommands } from '../../features/dogs/hooks';
@@ -38,6 +39,7 @@ function dogStyles(c: ThemeColors) {
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
     },
+    profile: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
     switcher: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
     body: { flex: 1 },
   };
@@ -99,6 +101,10 @@ export default function DogScreen() {
           ) : undefined
         }
       />
+
+      <View style={styles.profile}>
+        <DogProfileCard />
+      </View>
 
       <View style={styles.switcher}>
         <Segmented

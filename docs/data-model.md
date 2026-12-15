@@ -41,6 +41,8 @@ erDiagram
     households ||--o{ dog_commands : ""
     households ||--o{ dog_walks : ""
     households ||--o{ dog_trainings : "rated per dog_command"
+    households ||--o| dogs : "one dog"
+    households ||--o{ dog_weights : "one per day"
 
     households ||--o{ cleaning_areas : "rooms"
     cleaning_areas ||--o{ cleaning_tasks : ""

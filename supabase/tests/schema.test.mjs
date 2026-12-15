@@ -935,6 +935,50 @@ await as(USER_B, `delete from public.dog_trainings where id='${TRAINING}'`);
 r = await as(USER_A, `select count(*)::int n from public.dog_trainings`);
 ok('deleting removes the session for both', r.rows[0].n === 0, `got ${r.rows[0].n}`);
 
+section('dog profile');
+// One dog per household, upserted on household_id like the app does it.
+await as(USER_A, `insert into public.dogs (household_id, name, breed, born_on, height_cm, food, food_grams_per_day, meals_per_day)
+                  values ('${HH}', 'Bruno', 'Malinois', '2026-05-12', 52.5, 'Wolfsblut Puppy', 320, 3)`);
+r = await as(USER_B, `select name, height_cm::text h, meals_per_day from public.dogs`);
+ok('the other member sees the profile', r.rows.length === 1 && r.rows[0].name === 'Bruno' && r.rows[0].h === '52.5', JSON.stringify(r.rows));
+
+err = await asExpectError(USER_B, `insert into public.dogs (household_id, name) values ('${HH}', 'Second')`);
+ok('a household has one dog', err !== null, 'a second dog was accepted');
+
+await as(USER_B, `insert into public.dogs (household_id, name, meals_per_day) values ('${HH}', 'Bruno', 2)
+                  on conflict (household_id) do update set meals_per_day = excluded.meals_per_day`);
+r = await as(USER_A, `select meals_per_day from public.dogs`);
+ok('saving again updates the one profile', r.rows[0].meals_per_day === 2, JSON.stringify(r.rows));
+
+err = await asExpectError(USER_A, `update public.dogs set name = '   '`);
+ok('a dog needs a name', err !== null, 'a blank name was accepted');
+
+err = await asExpectError(USER_A, `update public.dogs set meals_per_day = 0`);
+ok('at least one meal a day', err !== null, 'zero meals was accepted');
+
+err = await asExpectError(USER_A, `insert into public.dogs (household_id, name) values ('00000000-0000-0000-0000-000000000000', 'Foreign')`);
+ok('no profile in another household', err !== null, 'RLS let a foreign insert through');
+
+section('dog weights');
+await as(USER_A, `insert into public.dog_weights (household_id, weighed_on, weight_kg) values ('${HH}', '2026-12-01', 17.2)`);
+r = await as(USER_B, `select weighed_by, weight_kg::text kg from public.dog_weights`);
+ok('a weighing is shared and attributed', r.rows.length === 1 && r.rows[0].weighed_by === USER_A && r.rows[0].kg === '17.20', JSON.stringify(r.rows));
+
+await as(USER_B, `insert into public.dog_weights (household_id, weighed_on, weight_kg) values ('${HH}', '2026-12-01', 17.6)
+                  on conflict (household_id, weighed_on) do update set weight_kg = excluded.weight_kg`);
+r = await as(USER_A, `select count(*)::int n, max(weight_kg)::text kg from public.dog_weights`);
+ok('one weight per day: weighing again replaces it', r.rows[0].n === 1 && r.rows[0].kg === '17.60', JSON.stringify(r.rows));
+
+err = await asExpectError(USER_A, `insert into public.dog_weights (household_id, weighed_on, weight_kg) values ('${HH}', '2026-12-02', 0)`);
+ok('a weight is more than zero', err !== null, '0 kg was accepted');
+
+err = await asExpectError(USER_A, `insert into public.dog_weights (household_id, weight_kg) values ('00000000-0000-0000-0000-000000000000', 10)`);
+ok('no weights in another household', err !== null, 'RLS let a foreign insert through');
+
+await as(USER_B, `delete from public.dog_weights`);
+r = await as(USER_A, `select count(*)::int n from public.dog_weights`);
+ok('deleting removes the weight for both', r.rows[0].n === 0, `got ${r.rows[0].n}`);
+
 section('recurring expenses');
 await db.exec(`set role postgres;
   insert into public.recurring_expenses

@@ -285,6 +285,34 @@ export type DogWalkRow = {
   updated_at: string;
 }
 
+/** The household's dog — see migration 0036. One per household. */
+export type DogRow = {
+  id: string;
+  household_id: string;
+  name: string;
+  breed: string | null;
+  /** YYYY-MM-DD. */
+  born_on: string | null;
+  height_cm: number | null;
+  food: string | null;
+  food_grams_per_day: number | null;
+  meals_per_day: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** One weighing; at most one per day (migration 0036). */
+export type DogWeightRow = {
+  id: string;
+  household_id: string;
+  /** YYYY-MM-DD. */
+  weighed_on: string;
+  weight_kg: number;
+  weighed_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 /** How a command went in a training session — see migration 0035. */
 export type TrainingRating = 'good' | 'shaky' | 'bad';
 export type TrainingExercise = {
@@ -706,6 +734,8 @@ export type Database = {
       dog_commands: Table<DogCommandRow, Stamps>;
       dog_walks: Table<DogWalkRow, Stamps | 'started_at' | 'route' | 'markers'>;
       dog_trainings: Table<DogTrainingRow, Stamps | 'trained_at' | 'exercises'>;
+      dogs: Table<DogRow, Stamps>;
+      dog_weights: Table<DogWeightRow, Stamps | 'weighed_on'>;
       events: Table<EventRow, Stamps | 'kind' | 'repeat_yearly' | 'remind_days_before'>;
       cleaning_areas: Table<CleaningAreaRow, Stamps | 'icon' | 'color' | 'sort_order'>;
       cleaning_tasks: Table<
