@@ -1,4 +1,4 @@
-import type { DogRow, DogWeightRow } from '../../lib/database.types';
+import type { DogFood, DogRow, DogWeightRow } from '../../lib/database.types';
 import { supabase } from '../../lib/supabase';
 
 export interface DogInput {
@@ -6,9 +6,7 @@ export interface DogInput {
   breed: string | null;
   bornOn: string | null;
   heightCm: number | null;
-  food: string | null;
-  foodGramsPerDay: number | null;
-  mealsPerDay: number | null;
+  foods: DogFood[];
 }
 
 /** The household's dog, or null before anyone set up the profile. */
@@ -16,7 +14,7 @@ export async function fetchDog(householdId: string): Promise<DogRow | null> {
   const { data, error } = await supabase.from('dogs').select('*').eq('household_id', householdId).maybeSingle();
   if (error) throw error;
   // numeric comes back as a string from some PostgREST setups; the app wants a number.
-  return data && { ...data, height_cm: data.height_cm == null ? null : Number(data.height_cm) };
+  return data && { ...data, height_cm: data.height_cm == null ? null : Number(data.height_cm), foods: data.foods ?? [] };
 }
 
 /** Creates the profile the first time, updates it after — one dog per household (migration 0036). */
@@ -28,9 +26,7 @@ export async function saveDog(householdId: string, input: DogInput): Promise<voi
       breed: input.breed?.trim() || null,
       born_on: input.bornOn,
       height_cm: input.heightCm,
-      food: input.food?.trim() || null,
-      food_grams_per_day: input.foodGramsPerDay,
-      meals_per_day: input.mealsPerDay,
+      foods: input.foods.map((f) => ({ ...f, name: f.name.trim() })),
     },
     { onConflict: 'household_id' },
   );

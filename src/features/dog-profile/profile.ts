@@ -1,4 +1,4 @@
-import type { DogRow, DogWeightRow } from '../../lib/database.types';
+import type { DogFood, DogRow, DogWeightRow } from '../../lib/database.types';
 import { parseDateOnly, shiftDays, todayIso } from '../../lib/format';
 
 /** "18,4 kg": German decimals, trailing zeros trimmed (18 kg, not 18,00 kg). */
@@ -43,10 +43,20 @@ export function ageLabel(bornOn: string, today = todayIso()): string {
   return `${years} Jahre`;
 }
 
-/** Grams per meal, rounded; null unless both numbers are set. */
-export function gramsPerMeal(dog: Pick<DogRow, 'food_grams_per_day' | 'meals_per_day'>): number | null {
-  if (!dog.food_grams_per_day || !dog.meals_per_day) return null;
-  return Math.round(dog.food_grams_per_day / dog.meals_per_day);
+/** "2× täglich à 120 g", or just "1× täglich" when the portion isn't weighed. */
+export function portionLabel(food: Pick<DogFood, 'meals_per_day' | 'grams_per_meal'>): string {
+  const times = `${food.meals_per_day}× täglich`;
+  return food.grams_per_meal ? `${times} à ${food.grams_per_meal} g` : times;
+}
+
+/** Grams a day of one food; null when its portion isn't weighed. */
+export const gramsPerDay = (food: Pick<DogFood, 'meals_per_day' | 'grams_per_meal'>): number | null =>
+  food.grams_per_meal ? food.meals_per_day * food.grams_per_meal : null;
+
+/** Grams a day over every weighed food; null if none of them is weighed. */
+export function totalGramsPerDay(foods: Pick<DogFood, 'meals_per_day' | 'grams_per_meal'>[]): number | null {
+  const weighed = foods.map(gramsPerDay).filter((g): g is number => g !== null);
+  return weighed.length ? weighed.reduce((sum, g) => sum + g, 0) : null;
 }
 
 /** The newest weighing, or null. Weights come oldest first. */

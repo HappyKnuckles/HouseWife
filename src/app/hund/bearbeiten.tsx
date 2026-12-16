@@ -1,6 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -8,15 +9,19 @@ import { ErrorState, LoadingState, Screen } from '../../components/Screen';
 import { Chip } from '../../components/Segmented';
 import { TextField } from '../../components/TextField';
 import { useDog, useSaveDog } from '../../features/dog-profile/hooks';
-import { parseDecimal } from '../../features/dog-profile/profile';
+import { parseDecimal, totalGramsPerDay } from '../../features/dog-profile/profile';
 import { Alert } from '../../lib/alert';
-import type { DogRow } from '../../lib/database.types';
+import type { DogFood, DogRow } from '../../lib/database.types';
 import { errorMessage } from '../../lib/errors';
 import { formatDate, parseGermanDate, todayIso } from '../../lib/format';
 import { spacing, type ThemeColors, typography } from '../../lib/theme';
-import { useThemedStyles } from '../../lib/theme-context';
+import { useAppTheme, useThemedStyles } from '../../lib/theme-context';
 
-const MEAL_CHOICES = [1, 2, 3, 4];
+const MEAL_CHOICES = [1, 2, 3, 4, 5];
+const MAX_FOODS = 20;
+
+/** One food as the form holds it: text as typed, plus a key that survives removing the one above. */
+type FoodDraft = { key: number; name: string; meals: number; grams: string };
 
 function formStyles(c: ThemeColors) {
   return {
@@ -26,6 +31,10 @@ function formStyles(c: ThemeColors) {
     label: { ...typography.captionStrong, color: c.textMuted },
     hint: { ...typography.caption, color: c.textMuted },
     chipRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: spacing.sm },
+    food: { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: c.border },
+    foodHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
+    foodTitle: { ...typography.bodyStrong, color: c.text },
+    pressed: { opacity: 0.6 },
   };
 }
 
@@ -45,6 +54,7 @@ export default function EditDogScreen() {
 }
 
 function DogForm({ dog }: { dog: DogRow | null }) {
+  const { colors } = useAppTheme();
   const styles = useThemedStyles(formStyles);
   const router = useRouter();
   const saveDog = useSaveDog();
@@ -53,18 +63,30 @@ function DogForm({ dog }: { dog: DogRow | null }) {
   const [breed, setBreed] = useState(dog?.breed ?? '');
   const [born, setBorn] = useState(dog?.born_on ? formatDate(dog.born_on) : '');
   const [height, setHeight] = useState(numberText(dog?.height_cm));
-  const [food, setFood] = useState(dog?.food ?? '');
-  const [grams, setGrams] = useState(numberText(dog?.food_grams_per_day));
-  const [meals, setMeals] = useState(numberText(dog?.meals_per_day));
+  const nextKey = useRef(0);
+  const draft = (food?: DogFood): FoodDraft => ({
+    key: nextKey.current++,
+    name: food?.name ?? '',
+    meals: food?.meals_per_day ?? 2,
+    grams: numberText(food?.grams_per_meal),
+  });
+  const [foods, setFoods] = useState<FoodDraft[]>(() => (dog?.foods ?? []).map(draft));
+  const updateFood = (key: number, patch: Partial<FoodDraft>) =>
+    setFoods((list) => list.map((f) => (f.key === key ? { ...f, ...patch } : f)));
 
   const bornOn = born.trim() ? parseGermanDate(born) : null;
   const bornInvalid = born.trim() !== '' && (bornOn === null || bornOn > todayIso());
   const heightCm = height.trim() ? parseDecimal(height) : null;
   const heightInvalid = height.trim() !== '' && (heightCm === null || heightCm < 5 || heightCm > 120);
-  const gramsPerDay = wholeNumber(grams, 5000);
-  const mealsPerDay = wholeNumber(meals, 10);
-  const valid =
-    name.trim().length > 0 && !bornInvalid && !heightInvalid && gramsPerDay !== 'invalid' && mealsPerDay !== 'invalid';
+  const parsedFoods = foods.map((f) => ({ ...f, gramsPerMeal: wholeNumber(f.grams, 5000) }));
+  const foodsValid = parsedFoods.every((f) => f.name.trim().length > 0 && f.gramsPerMeal !== 'invalid');
+  const foodsToSave: DogFood[] = parsedFoods.map((f) => ({
+    name: f.name,
+    meals_per_day: f.meals,
+    grams_per_meal: f.gramsPerMeal === 'invalid' ? null : f.gramsPerMeal,
+  }));
+  const total = totalGramsPerDay(foodsToSave);
+  const valid = name.trim().length > 0 && !bornInvalid && !heightInvalid && foodsValid;
 
   async function save() {
     if (!valid) return;
@@ -74,9 +96,7 @@ function DogForm({ dog }: { dog: DogRow | null }) {
         breed,
         bornOn,
         heightCm,
-        food,
-        foodGramsPerDay: gramsPerDay,
-        mealsPerDay,
+        foods: foodsToSave,
       });
       router.back();
     } catch (err) {
@@ -111,30 +131,61 @@ function DogForm({ dog }: { dog: DogRow | null }) {
 
         <Card style={styles.card}>
           <Text style={styles.title}>Futter</Text>
-          <TextField label="Sorte (optional)" value={food} onChangeText={setFood} placeholder="Wolfsblut Puppy" maxLength={100} />
-          <TextField
-            label="Gramm pro Tag (optional)"
-            value={grams}
-            onChangeText={setGrams}
-            placeholder="320"
-            keyboardType="number-pad"
-            error={gramsPerDay === 'invalid' ? 'Eine ganze Zahl bis 5000.' : null}
-          />
-          <Text style={styles.label}>Mahlzeiten pro Tag</Text>
-          <View style={styles.chipRow}>
-            {MEAL_CHOICES.map((n) => (
-              <Chip
-                key={n}
-                label={`${n}×`}
-                active={mealsPerDay === n}
-                onPress={() => setMeals(mealsPerDay === n ? '' : String(n))}
+          {foods.length === 0 ? (
+            <Text style={styles.hint}>Trockenfutter, Nassfutter, Kauartikel — jedes mit eigener Portion.</Text>
+          ) : null}
+          {parsedFoods.map((f, i) => (
+            <View key={f.key} style={styles.food}>
+              <View style={styles.foodHeader}>
+                <Text style={styles.foodTitle}>Futter {i + 1}</Text>
+                <Pressable
+                  onPress={() => setFoods((list) => list.filter((x) => x.key !== f.key))}
+                  hitSlop={10}
+                  style={({ pressed }) => pressed && styles.pressed}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${f.name.trim() || `Futter ${i + 1}`} entfernen`}
+                >
+                  <Ionicons name="trash-outline" size={20} color={colors.danger} />
+                </Pressable>
+              </View>
+              <TextField
+                label="Sorte"
+                value={f.name}
+                onChangeText={(text) => updateFood(f.key, { name: text })}
+                placeholder={i === 0 ? 'Wolfsblut Puppy' : 'Nassfutter'}
+                maxLength={100}
               />
-            ))}
-          </View>
-          {typeof gramsPerDay === 'number' && typeof mealsPerDay === 'number' ? (
-            <Text style={styles.hint}>
-              Das sind {Math.round(gramsPerDay / mealsPerDay)} g pro Mahlzeit.
-            </Text>
+              <Text style={styles.label}>Wie oft am Tag</Text>
+              <View style={styles.chipRow}>
+                {MEAL_CHOICES.map((n) => (
+                  <Chip key={n} label={`${n}×`} active={f.meals === n} onPress={() => updateFood(f.key, { meals: n })} />
+                ))}
+              </View>
+              <TextField
+                label="Gramm pro Mal (optional)"
+                value={f.grams}
+                onChangeText={(text) => updateFood(f.key, { grams: text })}
+                placeholder="120"
+                keyboardType="number-pad"
+                error={f.gramsPerMeal === 'invalid' ? 'Eine ganze Zahl bis 5000.' : null}
+              />
+              {typeof f.gramsPerMeal === 'number' ? (
+                <Text style={styles.hint}>
+                  {f.meals}× {f.gramsPerMeal} g = {f.meals * f.gramsPerMeal} g pro Tag
+                </Text>
+              ) : null}
+            </View>
+          ))}
+          {foods.length > 1 && total !== null ? (
+            <Text style={styles.label}>Zusammen {total} g pro Tag</Text>
+          ) : null}
+          {foods.length < MAX_FOODS ? (
+            <Button
+              label="Futter hinzufügen"
+              variant="secondary"
+              onPress={() => setFoods((list) => [...list, draft()])}
+              icon={<Ionicons name="add" size={20} color={colors.text} />}
+            />
           ) : null}
         </Card>
 

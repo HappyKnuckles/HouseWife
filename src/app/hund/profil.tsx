@@ -8,7 +8,15 @@ import { Card, EmptyState } from '../../components/Card';
 import { ErrorState, LoadingState, Screen } from '../../components/Screen';
 import { WeightChart } from '../../features/dog-profile/components/WeightChart';
 import { useDog, useDogWeights } from '../../features/dog-profile/hooks';
-import { ageLabel, formatCm, formatKg, gramsPerMeal, latestWeight, weightChange } from '../../features/dog-profile/profile';
+import {
+  ageLabel,
+  formatCm,
+  formatKg,
+  latestWeight,
+  portionLabel,
+  totalGramsPerDay,
+  weightChange,
+} from '../../features/dog-profile/profile';
 import { formatDate } from '../../lib/format';
 import { spacing, type ThemeColors, typography } from '../../lib/theme';
 import { useAppTheme, useThemedStyles } from '../../lib/theme-context';
@@ -81,7 +89,7 @@ export default function DogProfileScreen() {
   const list = weights ?? [];
   const latest = latestWeight(list);
   const change = weightChange(list);
-  const perMeal = gramsPerMeal(dog);
+  const totalGrams = totalGramsPerDay(dog.foods);
   // Newest first; the latest five unless asked for all — a puppy weighed weekly fills this fast.
   const history = [...list].reverse();
   const shown = allWeights ? history : history.slice(0, HISTORY_PREVIEW);
@@ -140,13 +148,14 @@ export default function DogProfileScreen() {
 
         <Card style={styles.card} onPress={() => router.push('/hund/bearbeiten')}>
           <Text style={styles.title}>Futter</Text>
-          <Row label="Sorte" value={dog.food} styles={styles} />
-          <Row label="Pro Tag" value={dog.food_grams_per_day ? `${dog.food_grams_per_day} g` : null} styles={styles} />
-          <Row
-            label="Mahlzeiten"
-            value={dog.meals_per_day ? (perMeal ? `${dog.meals_per_day}× à ${perMeal} g` : `${dog.meals_per_day}×`) : null}
-            styles={styles}
-          />
+          {dog.foods.length === 0 ? (
+            <Text style={styles.empty}>Noch kein Futter eingetragen</Text>
+          ) : (
+            dog.foods.map((food, i) => <Row key={i} label={food.name} value={portionLabel(food)} styles={styles} />)
+          )}
+          {dog.foods.length > 1 && totalGrams !== null ? (
+            <Row label="Zusammen" value={`${totalGrams} g pro Tag`} styles={styles} />
+          ) : null}
         </Card>
 
         <Card style={styles.card} onPress={() => router.push('/hund/bearbeiten')}>

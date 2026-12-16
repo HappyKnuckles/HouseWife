@@ -937,24 +937,35 @@ ok('deleting removes the session for both', r.rows[0].n === 0, `got ${r.rows[0].
 
 section('dog profile');
 // One dog per household, upserted on household_id like the app does it.
-await as(USER_A, `insert into public.dogs (household_id, name, breed, born_on, height_cm, food, food_grams_per_day, meals_per_day)
-                  values ('${HH}', 'Bruno', 'Malinois', '2026-05-12', 52.5, 'Wolfsblut Puppy', 320, 3)`);
-r = await as(USER_B, `select name, height_cm::text h, meals_per_day from public.dogs`);
-ok('the other member sees the profile', r.rows.length === 1 && r.rows[0].name === 'Bruno' && r.rows[0].h === '52.5', JSON.stringify(r.rows));
+await as(USER_A, `insert into public.dogs (household_id, name, breed, born_on, height_cm, foods)
+                  values ('${HH}', 'Bruno', 'Malinois', '2026-05-12', 52.5,
+                          '[{"name":"Wolfsblut Puppy","meals_per_day":2,"grams_per_meal":120},
+                            {"name":"Kauknochen","meals_per_day":1,"grams_per_meal":null}]')`);
+r = await as(USER_B, `select name, height_cm::text h, jsonb_array_length(foods) n from public.dogs`);
+ok('the other member sees the profile', r.rows.length === 1 && r.rows[0].name === 'Bruno' && r.rows[0].h === '52.5' && r.rows[0].n === 2, JSON.stringify(r.rows));
 
 err = await asExpectError(USER_B, `insert into public.dogs (household_id, name) values ('${HH}', 'Second')`);
 ok('a household has one dog', err !== null, 'a second dog was accepted');
 
-await as(USER_B, `insert into public.dogs (household_id, name, meals_per_day) values ('${HH}', 'Bruno', 2)
-                  on conflict (household_id) do update set meals_per_day = excluded.meals_per_day`);
-r = await as(USER_A, `select meals_per_day from public.dogs`);
-ok('saving again updates the one profile', r.rows[0].meals_per_day === 2, JSON.stringify(r.rows));
+await as(USER_B, `insert into public.dogs (household_id, name, foods) values ('${HH}', 'Bruno', '[{"name":"Nassfutter","meals_per_day":3,"grams_per_meal":80}]')
+                  on conflict (household_id) do update set foods = excluded.foods`);
+r = await as(USER_A, `select foods->0->>'name' f, jsonb_array_length(foods) n from public.dogs`);
+ok('saving again replaces the food list', r.rows[0].f === 'Nassfutter' && r.rows[0].n === 1, JSON.stringify(r.rows));
 
 err = await asExpectError(USER_A, `update public.dogs set name = '   '`);
 ok('a dog needs a name', err !== null, 'a blank name was accepted');
 
-err = await asExpectError(USER_A, `update public.dogs set meals_per_day = 0`);
-ok('at least one meal a day', err !== null, 'zero meals was accepted');
+for (const [label, food] of [
+  ['a food needs a name', '{"name":"  ","meals_per_day":1,"grams_per_meal":10}'],
+  ['at least once a day', '{"name":"X","meals_per_day":0,"grams_per_meal":10}'],
+  ['whole times a day', '{"name":"X","meals_per_day":1.5,"grams_per_meal":10}'],
+  ['times a day is required', '{"name":"X","grams_per_meal":10}'],
+  ['grams per portion above zero', '{"name":"X","meals_per_day":1,"grams_per_meal":0}'],
+  ['grams per portion is a number', '{"name":"X","meals_per_day":1,"grams_per_meal":"10"}'],
+]) {
+  err = await asExpectError(USER_A, `update public.dogs set foods = '[${food}]'`);
+  ok(label, err !== null, `accepted ${food}`);
+}
 
 err = await asExpectError(USER_A, `insert into public.dogs (household_id, name) values ('00000000-0000-0000-0000-000000000000', 'Foreign')`);
 ok('no profile in another household', err !== null, 'RLS let a foreign insert through');

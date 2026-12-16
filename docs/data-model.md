@@ -41,7 +41,7 @@ erDiagram
     households ||--o{ dog_commands : ""
     households ||--o{ dog_walks : ""
     households ||--o{ dog_trainings : "rated per dog_command"
-    households ||--o| dogs : "one dog"
+    households ||--o| dogs : "one dog, foods as jsonb"
     households ||--o{ dog_weights : "one per day"
 
     households ||--o{ cleaning_areas : "rooms"
