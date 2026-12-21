@@ -886,6 +886,110 @@ await as(USER_A, `delete from public.dog_walks where id in ('${WALK}', '${UPSERT
 r = await as(USER_B, `select count(*)::int n from public.dog_walks`);
 ok('deleting removes the walk for both', r.rows[0].n === 0, `got ${r.rows[0].n}`);
 
+section('dog trainings');
+// Logged after the session, attributed to whoever is signed in, with the
+// commands from the glossary and a rating each.
+const SIT = '55555555-5555-5555-5555-555555555555';
+await as(USER_A, `insert into public.dog_commands (id, household_id, command) values ('${SIT}', '${HH}', 'Sitz')`);
+r = await as(USER_A, `insert into public.dog_trainings (household_id, duration_min, exercises, note)
+                      values ('${HH}', 15,
+                              '[{"command_id":"${SIT}","command":"Sitz","rating":"good"},
+                                {"command_id":null,"command":"Hier","rating":"shaky"}]'::jsonb,
+                              'Im Park')
+                      returning id`);
+const TRAINING = r.rows[0].id;
+r = await as(USER_B, `select trained_by, duration_min, jsonb_array_length(exercises) n from public.dog_trainings where id='${TRAINING}'`);
+ok('the other member sees the session, attributed to the trainer',
+   r.rows.length === 1 && r.rows[0].trained_by === USER_A && r.rows[0].duration_min === 15 && r.rows[0].n === 2,
+   JSON.stringify(r.rows));
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, exercises)
+                                   values ('${HH}', '[{"command_id":null,"command":"Sitz","rating":"super"}]'::jsonb)`);
+ok('an unknown rating is rejected', err !== null, 'rating "super" was accepted');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, exercises)
+                                   values ('${HH}', '[{"command_id":null,"rating":"good"}]'::jsonb)`);
+ok('an exercise without a command name is rejected', err !== null, 'a nameless exercise was accepted');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, exercises)
+                                   values ('${HH}', '{"rating":"good"}'::jsonb)`);
+ok('exercises have to be an array', err !== null, 'an object was accepted as exercises');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, duration_min) values ('${HH}', 0)`);
+ok('a session lasts at least a minute', err !== null, 'duration 0 was accepted');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id, trained_by)
+                                   values ('${HH}', '00000000-0000-0000-0000-000000000000')`);
+ok('the trainer has to be a member of the household', err !== null, 'a stranger was accepted as trainer');
+
+err = await asExpectError(USER_A, `insert into public.dog_trainings (household_id)
+                                   values ('00000000-0000-0000-0000-000000000000')`);
+ok('a session cannot be written into another household', err !== null, 'RLS let a foreign insert through');
+
+// Deleting the command leaves the session alone: its exercise keeps the name.
+await as(USER_B, `delete from public.dog_commands where id='${SIT}'`);
+r = await as(USER_A, `select exercises->0->>'command' c from public.dog_trainings where id='${TRAINING}'`);
+ok('a deleted command stays named in old sessions', r.rows[0].c === 'Sitz', JSON.stringify(r.rows[0]));
+
+await as(USER_B, `delete from public.dog_trainings where id='${TRAINING}'`);
+r = await as(USER_A, `select count(*)::int n from public.dog_trainings`);
+ok('deleting removes the session for both', r.rows[0].n === 0, `got ${r.rows[0].n}`);
+
+section('dog profile');
+// One dog per household, upserted on household_id like the app does it.
+await as(USER_A, `insert into public.dogs (household_id, name, breed, born_on, height_cm, foods)
+                  values ('${HH}', 'Bruno', 'Malinois', '2026-05-12', 52.5,
+                          '[{"name":"Wolfsblut Puppy","meals_per_day":2,"grams_per_meal":120},
+                            {"name":"Kauknochen","meals_per_day":1,"grams_per_meal":null}]')`);
+r = await as(USER_B, `select name, height_cm::text h, jsonb_array_length(foods) n from public.dogs`);
+ok('the other member sees the profile', r.rows.length === 1 && r.rows[0].name === 'Bruno' && r.rows[0].h === '52.5' && r.rows[0].n === 2, JSON.stringify(r.rows));
+
+err = await asExpectError(USER_B, `insert into public.dogs (household_id, name) values ('${HH}', 'Second')`);
+ok('a household has one dog', err !== null, 'a second dog was accepted');
+
+await as(USER_B, `insert into public.dogs (household_id, name, foods) values ('${HH}', 'Bruno', '[{"name":"Nassfutter","meals_per_day":3,"grams_per_meal":80}]')
+                  on conflict (household_id) do update set foods = excluded.foods`);
+r = await as(USER_A, `select foods->0->>'name' f, jsonb_array_length(foods) n from public.dogs`);
+ok('saving again replaces the food list', r.rows[0].f === 'Nassfutter' && r.rows[0].n === 1, JSON.stringify(r.rows));
+
+err = await asExpectError(USER_A, `update public.dogs set name = '   '`);
+ok('a dog needs a name', err !== null, 'a blank name was accepted');
+
+for (const [label, food] of [
+  ['a food needs a name', '{"name":"  ","meals_per_day":1,"grams_per_meal":10}'],
+  ['at least once a day', '{"name":"X","meals_per_day":0,"grams_per_meal":10}'],
+  ['whole times a day', '{"name":"X","meals_per_day":1.5,"grams_per_meal":10}'],
+  ['times a day is required', '{"name":"X","grams_per_meal":10}'],
+  ['grams per portion above zero', '{"name":"X","meals_per_day":1,"grams_per_meal":0}'],
+  ['grams per portion is a number', '{"name":"X","meals_per_day":1,"grams_per_meal":"10"}'],
+]) {
+  err = await asExpectError(USER_A, `update public.dogs set foods = '[${food}]'`);
+  ok(label, err !== null, `accepted ${food}`);
+}
+
+err = await asExpectError(USER_A, `insert into public.dogs (household_id, name) values ('00000000-0000-0000-0000-000000000000', 'Foreign')`);
+ok('no profile in another household', err !== null, 'RLS let a foreign insert through');
+
+section('dog weights');
+await as(USER_A, `insert into public.dog_weights (household_id, weighed_on, weight_kg) values ('${HH}', '2026-12-01', 17.2)`);
+r = await as(USER_B, `select weighed_by, weight_kg::text kg from public.dog_weights`);
+ok('a weighing is shared and attributed', r.rows.length === 1 && r.rows[0].weighed_by === USER_A && r.rows[0].kg === '17.20', JSON.stringify(r.rows));
+
+await as(USER_B, `insert into public.dog_weights (household_id, weighed_on, weight_kg) values ('${HH}', '2026-12-01', 17.6)
+                  on conflict (household_id, weighed_on) do update set weight_kg = excluded.weight_kg`);
+r = await as(USER_A, `select count(*)::int n, max(weight_kg)::text kg from public.dog_weights`);
+ok('one weight per day: weighing again replaces it', r.rows[0].n === 1 && r.rows[0].kg === '17.60', JSON.stringify(r.rows));
+
+err = await asExpectError(USER_A, `insert into public.dog_weights (household_id, weighed_on, weight_kg) values ('${HH}', '2026-12-02', 0)`);
+ok('a weight is more than zero', err !== null, '0 kg was accepted');
+
+err = await asExpectError(USER_A, `insert into public.dog_weights (household_id, weight_kg) values ('00000000-0000-0000-0000-000000000000', 10)`);
+ok('no weights in another household', err !== null, 'RLS let a foreign insert through');
+
+await as(USER_B, `delete from public.dog_weights`);
+r = await as(USER_A, `select count(*)::int n from public.dog_weights`);
+ok('deleting removes the weight for both', r.rows[0].n === 0, `got ${r.rows[0].n}`);
+
 section('recurring expenses');
 await db.exec(`set role postgres;
   insert into public.recurring_expenses

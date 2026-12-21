@@ -39,6 +39,10 @@ erDiagram
     households ||--o{ todos : "to-dos + Einkaufsliste"
     profiles ||--o{ todos : "assignee"
     households ||--o{ dog_commands : ""
+    households ||--o{ dog_walks : ""
+    households ||--o{ dog_trainings : "rated per dog_command"
+    households ||--o| dogs : "one dog, foods as jsonb"
+    households ||--o{ dog_weights : "one per day"
 
     households ||--o{ cleaning_areas : "rooms"
     cleaning_areas ||--o{ cleaning_tasks : ""
