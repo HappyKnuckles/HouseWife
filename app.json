@@ -70,6 +70,27 @@
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "WalkStart",
+              "displayName": "Gassi starten",
+              "description": "Startet mit einem Tipp einen Spaziergang mit dem Hund.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "src/features/walks/WalkStartWidget.tsx"
+              }
+            }
+          ]
+        }
       ]
     ],
     "owner": "happyknuckles",
