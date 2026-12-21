@@ -17,7 +17,8 @@ import {
   setMode,
   type ActiveWalk,
 } from './store';
-import { WALK_LOCATION_TASK } from './task';
+import { WALK_ACTIONS, WALK_LOCATION_TASK } from './constants';
+import { hideLiveStatus, showLiveStatus } from './liveStatus';
 
 /**
  * Starting, recording and finishing a walk on this phone.
@@ -48,7 +49,7 @@ async function startForegroundWatch() {
   if (watcher) return;
   watcher = await Location.watchPositionAsync(
     { accuracy: Location.Accuracy.High, distanceInterval: 5, timeInterval: 5_000 },
-    (location) => void recordFixes([toFix(location)]),
+    (location) => void recordFixes([toFix(location)]).then(() => refreshLiveStatus()),
   );
 }
 
@@ -132,6 +133,8 @@ export async function startWalk(householdId: string): Promise<StartResult> {
     await startForegroundWatch();
   }
 
+  await refreshLiveStatus({ first: true });
+
   let synced = true;
   try {
     await api.insertWalkStart({ id: walk.id, householdId, startedAt: walk.startedAt });
@@ -149,6 +152,7 @@ export async function startWalk(householdId: string): Promise<StartResult> {
 export async function resumeWalk(): Promise<void> {
   const walk = await getActiveWalk();
   if (!walk) return;
+  void refreshLiveStatus({ force: true });
 
   if (walk.mode === 'background' && !isWeb) {
     const running = await Location.hasStartedLocationUpdatesAsync(WALK_LOCATION_TASK).catch(() => false);
@@ -188,6 +192,7 @@ export async function addMarker(kind: WalkMarkerKind): Promise<void> {
   if (!position) throw new Error('Noch kein Standort — warte einen Moment, bis die Route anfängt.');
 
   await recordMarker({ kind, ...position, at: new Date().toISOString() });
+  await refreshLiveStatus({ force: true });
 }
 
 /** Ends the walk and uploads it. The local copy is only cleared once the server has it. */
@@ -218,6 +223,7 @@ export async function finishWalk(): Promise<string | null> {
   }
 
   await clearActiveWalk();
+  await hideLiveStatus();
   return walk.id;
 }
 
@@ -228,4 +234,50 @@ export async function discardWalk(): Promise<void> {
   await stopBackgroundUpdates();
   if (walk) await api.deleteWalk(walk.id).catch(() => undefined);
   await clearActiveWalk();
+  await hideLiveStatus();
+}
+
+let lastLiveUpdate = 0;
+
+/**
+ * Puts the current numbers on the lock screen / watch (liveStatus.*). At most
+ * once a minute from the stream of positions — the stopwatch on iOS ticks by
+ * itself, and a minute is plenty for the distance — but at once for a start,
+ * a pin or a relaunch.
+ */
+export async function refreshLiveStatus(options: { first?: boolean; force?: boolean } = {}): Promise<void> {
+  const walk = await getActiveWalk();
+  if (!walk) return;
+  const now = Date.now();
+  if (!options.first && !options.force && now - lastLiveUpdate < 60_000) return;
+  lastLiveUpdate = now;
+
+  const [points, markers] = await Promise.all([getPoints(), getMarkers()]);
+  const pees = markers.filter((m) => m.kind === 'pee').length;
+  try {
+    await showLiveStatus(
+      { startedAt: walk.startedAt, distance: routeDistance(points), pees, poops: markers.length - pees },
+      !!options.first,
+    );
+  } catch {
+    // The walk records whether or not the lock screen shows it.
+  }
+}
+
+let lastAction = { id: '', at: 0 };
+
+/**
+ * A button on the walk notification — on the phone or, mirrored, on the
+ * watch. Reaches here from the background task (app in the background) or
+ * the response listener (app open); a second delivery of the same tap within
+ * a moment is ignored, so one tap is never two pins.
+ */
+export async function handleWalkAction(actionIdentifier: string): Promise<void> {
+  const now = Date.now();
+  if (lastAction.id === actionIdentifier && now - lastAction.at < 1_500) return;
+  lastAction = { id: actionIdentifier, at: now };
+
+  if (actionIdentifier === WALK_ACTIONS.pee) await addMarker('pee');
+  else if (actionIdentifier === WALK_ACTIONS.poop) await addMarker('poop');
+  else if (actionIdentifier === WALK_ACTIONS.finish) await finishWalk();
 }

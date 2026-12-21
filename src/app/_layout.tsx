@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +16,8 @@ import { AuthProvider, useAuth } from '../features/auth/AuthProvider';
 // background just to deliver positions, with no screen mounted.
 import '../features/walks/task';
 import { useResumeWalk } from '../features/walks/hooks';
+import { WALK_ACTIONS } from '../features/walks/constants';
+import { handleWalkAction } from '../features/walks/tracker';
 import { AppThemeProvider, useAppTheme } from '../lib/theme-context';
 
 function makeQueryClient() {
@@ -48,7 +51,14 @@ function useNotificationRouting() {
 
     function open(response: Notifications.NotificationResponse) {
       const data = response.notification.request.content.data as { taskId?: string; type?: string };
-      if (data?.taskId) router.push(`/putzplan/${data.taskId}`);
+      // The walk notification's buttons while the app is open — in the
+      // background, walks/task.ts gets them instead.
+      if (Object.values(WALK_ACTIONS).includes(response.actionIdentifier as never)) {
+        void handleWalkAction(response.actionIdentifier).catch(() => undefined);
+        return;
+      }
+      if (data?.type === 'walk') router.push('/hunde');
+      else if (data?.taskId) router.push(`/putzplan/${data.taskId}`);
       // A restock push is about the Einkaufsliste, where the entry has already
       // been written — not about the product page it came from.
       else if (data?.type === 'restock') router.push('/einkaufsliste');
@@ -66,6 +76,37 @@ function useNotificationRouting() {
     const subscription = Notifications.addNotificationResponseReceivedListener(open);
     return () => subscription.remove();
   }, [router]);
+}
+
+/**
+ * The "Gassi starten" widget opens housewife://hunde?start=1. When that link
+ * launches the app from cold, it arrives while auth is still loading — only
+ * (auth) is available then, so expo-router can't route to the Hund tab and the
+ * link would be lost. Kept here until the app's screens are available, then
+ * replayed. A link arriving once the app is ready is routed by expo-router
+ * itself and left alone, so it never starts two walks.
+ */
+function useWidgetStartLink(appReady: boolean) {
+  const router = useRouter();
+  const url = Linking.useLinkingURL();
+  const seen = useRef<string | null>(null);
+  const pending = useRef(false);
+
+  useEffect(() => {
+    // Each link once: the same URL is still returned after a sign-out, and
+    // must not start a walk at the next sign-in.
+    if (!url || url === seen.current) return;
+    seen.current = url;
+    if (appReady) return;
+    const { path, queryParams } = Linking.parse(url);
+    if (path === 'hunde' && queryParams?.start === '1') pending.current = true;
+  }, [url, appReady]);
+
+  useEffect(() => {
+    if (!appReady || !pending.current) return;
+    pending.current = false;
+    router.navigate('/hunde?start=1');
+  }, [appReady, router]);
 }
 
 /**
@@ -99,6 +140,8 @@ function RootNavigator() {
   const showAuth = !settled || !signedIn;
   const showOnboarding = settled && signedIn && !hasHousehold;
   const showApp = settled && signedIn && hasHousehold;
+
+  useWidgetStartLink(showApp);
 
   return (
     <View style={{ flex: 1 }}>

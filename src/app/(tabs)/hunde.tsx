@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 // Gesture-handler's Pressable, like the rest of this tab — see components/Card.tsx.
 import { Pressable } from 'react-native-gesture-handler';
@@ -43,6 +44,14 @@ export default function DogScreen() {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(dogStyles);
   const [section, setSection] = useState<Section>('gassi');
+  const router = useRouter();
+  // housewife://hunde?start=1 — the "Gassi starten" widget.
+  const { start } = useLocalSearchParams<{ start?: string }>();
+  const autoStart = start === '1';
+
+  useEffect(() => {
+    if (autoStart) setSection('gassi');
+  }, [autoStart]);
 
   // Both lists only for the header line; the panels read the same cached queries.
   const { data: commands } = useDogCommands();
@@ -101,7 +110,13 @@ export default function DogScreen() {
         />
       </View>
 
-      <View style={styles.body}>{section === 'gassi' ? <WalksPanel /> : <DogCommandsPanel />}</View>
+      <View style={styles.body}>
+        {section === 'gassi' ? (
+          <WalksPanel autoStart={autoStart} onAutoStartHandled={() => router.setParams({ start: undefined })} />
+        ) : (
+          <DogCommandsPanel />
+        )}
+      </View>
     </Screen>
   );
 }

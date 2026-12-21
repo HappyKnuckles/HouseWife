@@ -1,5 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { RefreshControl, SectionList, Text, View } from 'react-native';
 // Gesture-handler's Pressable, for the same reason as in components/Card.tsx.
 import { Pressable } from 'react-native-gesture-handler';
@@ -113,7 +114,18 @@ function walksStyles(c: ThemeColors) {
 const PEE_COLOR = '#CA8A04';
 const POOP_COLOR = '#92400E';
 
-export function WalksPanel() {
+interface WalksPanelProps {
+  /**
+   * Start a walk as soon as the panel is ready — set when the app was opened
+   * from the "Gassi starten" widget (WalkStartWidget.tsx). Ignored when a walk
+   * is already running on this phone.
+   */
+  autoStart?: boolean;
+  /** Called once autoStart has been acted on, so the caller can clear it. */
+  onAutoStartHandled?: () => void;
+}
+
+export function WalksPanel({ autoStart = false, onAutoStartHandled }: WalksPanelProps = {}) {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(walksStyles);
   const router = useRouter();
@@ -126,15 +138,6 @@ export function WalksPanel() {
   const finishWalk = useFinishWalk();
   const discardWalk = useDiscardWalk();
 
-  if (isLoading || !loaded) return <LoadingState label="Spaziergänge werden geladen…" />;
-  if (error) return <ErrorState error={error} />;
-
-  const list = walks ?? [];
-  const stats = walkStats(list);
-  const sections = groupByDay(list).map((group) => ({ title: dayLabel(group.day), data: group.walks }));
-  // Running walks this phone isn't recording: the partner's, or one started on another device.
-  const runningElsewhere = list.filter((walk) => !walk.ended_at && walk.id !== live?.walk.id);
-
   async function start() {
     try {
       await startWalk.mutateAsync();
@@ -145,6 +148,31 @@ export function WalksPanel() {
       );
     }
   }
+
+  // The widget's tap. Waits for the live walk to be read from the device, so a
+  // walk already running is never started twice; the ref keeps a re-render
+  // before the caller clears the flag from starting another.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart) {
+      autoStarted.current = false;
+      return;
+    }
+    if (!loaded || autoStarted.current) return;
+    autoStarted.current = true;
+    onAutoStartHandled?.();
+    if (!live && !startWalk.isPending) void start();
+    // start/startWalk are fresh every render; the flags above are what matter.
+  }, [autoStart, loaded, live]);
+
+  if (isLoading || !loaded) return <LoadingState label="Spaziergänge werden geladen…" />;
+  if (error) return <ErrorState error={error} />;
+
+  const list = walks ?? [];
+  const stats = walkStats(list);
+  const sections = groupByDay(list).map((group) => ({ title: dayLabel(group.day), data: group.walks }));
+  // Running walks this phone isn't recording: the partner's, or one started on another device.
+  const runningElsewhere = list.filter((walk) => !walk.ended_at && walk.id !== live?.walk.id);
 
   async function finish() {
     try {
