@@ -243,7 +243,7 @@ export default function ManualAddScreen() {
     <Screen edges={[]}>
       <Stack.Screen options={{ title: equipment ? 'Ausstattung' : 'Vorrat' }} />
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {/* Said out loud, because every other way into the Bestand leads
             through die Einkaufsliste: this one exists precisely for the stock
             that was never bought — or was bought long before anybody wrote it

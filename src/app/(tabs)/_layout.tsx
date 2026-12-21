@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 
-import { TabBar } from '../../components/TabBar';
+import { TABS, TabBar } from '../../components/TabBar';
 import { useAppTheme } from '../../lib/theme-context';
 
 /**
@@ -17,10 +17,19 @@ export default function TabsLayout() {
   // ThemeProvider already answers for it, but a tab is mounted lazily on first
   // visit — the one moment an unpainted container is actually on screen — so
   // this says it where it applies rather than relying on it from three files up.
+  //
+  // Every tab is declared explicitly: since expo-router 58 a navigator renders
+  // only the screens its layout declares, and an empty layout is a blank
+  // screen. They come from the same TABS list the bar reads, so adding a tab
+  // is still one line there.
   return (
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
       tabBar={(props) => <TabBar {...props} />}
-    />
+    >
+      {TABS.map((tab) => (
+        <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.title }} />
+      ))}
+    </Tabs>
   );
 }

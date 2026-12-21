@@ -390,7 +390,7 @@ export default function ShoppingHistoryScreen() {
                 Sortiert nach dem, was ihr am häufigsten holt. Dieselbe Liste schlägt auf der
                 Einkaufsliste die Ein-Tipp-Chips vor.
               </Text>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <EmptyState

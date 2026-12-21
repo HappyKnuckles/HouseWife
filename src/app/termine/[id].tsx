@@ -78,7 +78,7 @@ export default function EventDetailScreen() {
     <Screen edges={[]}>
       <Stack.Screen options={{ title: event.title }} />
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {editing ? (
           <>
             <EventForm

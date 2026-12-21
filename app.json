@@ -56,10 +56,42 @@
         "expo-notifications",
         {
           "color": "#2563EB",
-          "defaultChannel": "putzplan"
+          "defaultChannel": "putzplan",
+          "enableRemoteNotifications": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "HouseWife zeichnet beim Spaziergang mit dem Hund die Route auf.",
+          "locationAlwaysAndWhenInUsePermission": "Damit die Route weiter aufgezeichnet wird, während das Handy in der Tasche gesperrt ist, braucht HouseWife den Standort auch im Hintergrund – nur solange ein Spaziergang läuft.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "WalkStart",
+              "displayName": "Gassi starten",
+              "description": "Startet mit einem Tipp einen Spaziergang mit dem Hund.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "src/features/walks/WalkStartWidget.tsx"
+              }
+            }
+          ]
+        }
+      ]
     ],
     "owner": "happyknuckles",
     "extra": {

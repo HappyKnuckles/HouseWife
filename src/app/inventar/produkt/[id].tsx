@@ -450,7 +450,7 @@ export default function ProductDetailScreen() {
     <Screen edges={[]}>
       <Stack.Screen options={{ title: product.name }} />
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {editing ? (
           <Card style={styles.card}>
             <TextField label="Produkt" value={draftName} onChangeText={setDraftName} autoFocus />

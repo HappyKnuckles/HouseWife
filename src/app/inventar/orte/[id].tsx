@@ -173,7 +173,7 @@ export default function LocationDetailScreen() {
     <Screen edges={[]}>
       <Stack.Screen options={{ title: location.name }} />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {editing ? (
           <Card style={styles.editCard}>
             <TextField label="Name" value={draftName} onChangeText={setDraftName} autoFocus />

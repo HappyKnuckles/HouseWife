@@ -17,12 +17,17 @@ export const PUTZPLAN_CHANNEL = 'putzplan';
  * `shouldShowAlert` field; returning the old one now does nothing.
  */
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  // The running walk's notification is updated every minute: it belongs in
+  // the list, not in a banner across whatever screen is open.
+  handleNotification: async (notification) => {
+    const quiet = (notification.request.content.data as { type?: string } | undefined)?.type === 'walk';
+    return {
+      shouldShowBanner: !quiet,
+      shouldShowList: true,
+      shouldPlaySound: !quiet,
+      shouldSetBadge: false,
+    };
+  },
 });
 
 export type PushRegistrationResult =

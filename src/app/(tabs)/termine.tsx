@@ -137,7 +137,7 @@ export default function EventsScreen() {
                   : `${anniversary.years}. Jahrestag ${relativeDays(anniversary.days_until)}`}
               </Text>
             </Card>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <EmptyState
@@ -222,7 +222,7 @@ export default function EventsScreen() {
                 </View>
               ))}
             </>
-          ) : null
+          ) : undefined
         }
       />
     </Screen>

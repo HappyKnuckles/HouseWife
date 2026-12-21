@@ -139,7 +139,7 @@ export function TaskForm({
   const canSubmit = values.name.trim().length > 0 && !submitting;
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <TextField
         label="Was ist zu tun?"
         value={values.name}

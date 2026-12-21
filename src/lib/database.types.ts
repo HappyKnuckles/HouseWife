@@ -264,6 +264,27 @@ export type DogCommandRow = {
   updated_at: string;
 }
 
+/** A pee/poop pin dropped during a walk — see migration 0034. */
+export type WalkMarkerKind = 'pee' | 'poop';
+export type WalkMarker = { kind: WalkMarkerKind; lat: number; lng: number; at: string };
+/** [latitude, longitude, seconds since the walk started] */
+export type WalkPoint = [number, number, number];
+
+export type DogWalkRow = {
+  id: string;
+  household_id: string;
+  walked_by: string | null;
+  started_at: string;
+  /** null while the walk is running */
+  ended_at: string | null;
+  distance_m: number | null;
+  route: WalkPoint[];
+  markers: WalkMarker[];
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type CleaningAreaRow = {
   id: string;
   household_id: string;
@@ -661,6 +682,7 @@ export type Database = {
       // cleared_at / expense_id are nullable, so Insertable already makes them optional.
       house_rules: Table<HouseRuleRow, Stamps | 'position'>;
       dog_commands: Table<DogCommandRow, Stamps>;
+      dog_walks: Table<DogWalkRow, Stamps | 'started_at' | 'route' | 'markers'>;
       events: Table<EventRow, Stamps | 'kind' | 'repeat_yearly' | 'remind_days_before'>;
       cleaning_areas: Table<CleaningAreaRow, Stamps | 'icon' | 'color' | 'sort_order'>;
       cleaning_tasks: Table<

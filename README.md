@@ -2,7 +2,8 @@
 
 A household app for two people sharing one household: **Putzplan**, expense splitting,
 a shared to-do list, an Einkaufsliste that fills itself from the barcode-scanned
-inventory, and the dog's command list. Everything syncs live between both phones —
+inventory, the dog's command list and its walks (route, duration, pee/poop pins, how
+often per day). Everything syncs live between both phones —
 no manual refresh, no custom server.
 
 - **Expo (React Native) + TypeScript**, mobile-first
@@ -238,6 +239,13 @@ npx eas build --profile development --platform android
 Then **Mehr → Push auf diesem Gerät → Aktivieren** to register the device. The screen
 tells you exactly why registration failed if it does (Expo Go, simulator, missing
 project id, permission denied, or the error the OS itself returned).
+
+**About walk tracking (Hund → Gassi):** recording a walk with the phone locked in a
+pocket uses a background location task, which also needs a **development build** with
+location set to *Immer* / *Allow all the time*. Without that — in Expo Go, on the web,
+or when only *Beim Verwenden der App* was granted — the route is recorded only while the
+app is open, and the live card says so. The map is OpenStreetMap in a DOM component
+(`'use dom'`), so it needs no Google Maps key.
 
 **Android additionally needs FCM credentials**, and this is the step that is easy to
 miss because nothing complains until you press Aktivieren.
